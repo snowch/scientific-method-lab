@@ -77,6 +77,7 @@ async function updates() {
     slow = true,
     slowStarted = false,
     releaseSlow,
+    failWorker = true,
     failUpdate = false,
     outage = false;
   for (const version of ["a", "b"]) {
@@ -117,6 +118,10 @@ async function updates() {
       },
       async (req, res) => {
         const name = relative(new URL(req.url, "http://local"));
+        if (failWorker && name === "sw.js") {
+          res.writeHead(503).end("Actual offline worker registration failure");
+          return true;
+        }
         if (outage) {
           res.writeHead(503).end("Fixture server disconnected");
           return true;
@@ -151,10 +156,24 @@ async function updates() {
       .locator("#output")
       .evaluate((n) => (n.textContent = "first genuine fixture state"));
     await p.locator("#notes").evaluate((n) => (n.open = true));
+    const badge = (state) => p.locator(`#app-status-open [data-badge="${state}"]`);
+    const announcement = p.locator("#offline-header-status");
+    await fs.mkdir("test-results", { recursive: true });
+    await expect(badge("unavailable")).toBeVisible({ timeout: 30000 });
+    await expect(announcement).toHaveText(/unavailable or needs repair/);
+    await p.screenshot({ path: "test-results/compact-offline-unavailable.png" });
+    failWorker = false;
     await p.locator("#app-status-open").click();
     await expect(p.locator("#download-update")).toBeVisible({ timeout: 30000 });
+    await expect(badge("neutral")).toBeVisible();
     await p.locator("#download-update").click();
     await expect.poll(() => slowStarted).toBe(true);
+    await expect(badge("busy")).toBeVisible();
+    await expect(announcement).toHaveText(/Preparing or checking/);
+    assert.equal(await badge("busy").locator("svg").evaluate(n => getComputedStyle(n).animationName), "lab-status-spin");
+    await p.emulateMedia({ reducedMotion: "reduce" });
+    assert.equal(await badge("busy").locator("svg").evaluate(n => getComputedStyle(n).animationName), "none");
+    await p.screenshot({ path: "test-results/compact-offline-busy.png" });
     await p.locator("#cancel-download").click();
     await expect(p.locator("#cancel-download")).toBeHidden({ timeout: 30000 });
     await expect(p.locator("#offline-status")).not.toContainText(
@@ -163,6 +182,7 @@ async function updates() {
     slow = false;
     releaseSlow();
     await expect(p.locator("#download-update")).toBeEnabled();
+    await expect(badge("neutral")).toBeVisible();
     await p.locator("#download-update").click();
     await expect(p.locator("#offline-status")).toContainText(
       "Downloaded and ready to use offline",
@@ -171,6 +191,8 @@ async function updates() {
     await expect(p.locator("#app-status-open [data-badge='saved']")).toBeVisible();
     await expect(p.locator("#app-status-open")).toHaveAccessibleDescription(/Downloaded and ready to use offline/);
     await p.keyboard.press("Escape");
+    await expect(announcement).toHaveText(/Verified offline copy ready/);
+    await p.screenshot({ path: "test-results/compact-offline-ready.png" });
     const q = await context.newPage();
     await q.goto(base + "#two");
     await q.locator("#source").fill("Second window note");
@@ -184,6 +206,7 @@ async function updates() {
       { timeout: 30000 },
     );
     await expect(p.locator("#app-status-open [data-badge='update']")).toBeVisible();
+    await expect(badge("saved")).toBeVisible();
     await p.locator("#download-update").click();
     await expect(p.locator("#app-status-error")).not.toBeEmpty({
       timeout: 30000,
@@ -191,6 +214,9 @@ async function updates() {
     await expect(p.locator("#restart-update")).toBeHidden();
     outage = true;
     await context.setOffline(true);
+    await expect(badge("paused")).toBeVisible({ timeout: 30000 });
+    await expect(announcement).toHaveText(/Offline download paused/);
+    await p.screenshot({ path: "test-results/compact-offline-paused.png" });
     await saveAndReload(q);
     await expect(q.locator("body")).toHaveAttribute("data-version", "a");
     await expect(q.locator("#source")).toHaveValue("Second window note");

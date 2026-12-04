@@ -98,7 +98,7 @@ const { chromium, expect } = require("playwright/test"),
     await p.goto(base);
     await expect(p.locator("html")).toHaveAttribute("data-ready", "true");
     assert.equal(engineRequests, 0, "Overview does not initialise Python");
-    for (const width of [320, 390, 820, 1440])
+    for (const width of [320, 360, 390, 820, 1440])
       for (const theme of ["light", "dark"]) {
         await p.setViewportSize({ width, height: 1000 });
         if ((await p.locator("html").getAttribute("data-theme")) !== theme)
@@ -109,7 +109,26 @@ const { chromium, expect } = require("playwright/test"),
           ),
           false,
         );
-        await p.locator("#app-status-open").click();
+        const offline = p.locator("#app-status-open");
+        await expect(offline.locator("[data-badge='neutral']")).toBeVisible();
+        await expect(offline.locator(".lab-header-label")).toHaveText("Offline");
+        await expect(offline).toHaveAccessibleName("App status and offline access");
+        const layout = await offline.evaluate((node) => {
+          const badge = node.querySelector("[data-badge='neutral']");
+          const box = node.getBoundingClientRect(), css = getComputedStyle(badge);
+          const caption = node.querySelector(".lab-header-label");
+          return {
+            valid: box.width >= 48 && box.height >= 48 && box.x >= 0 && box.right <= innerWidth &&
+              caption.getClientRects().length === 1 && getComputedStyle(caption).whiteSpace === "nowrap",
+            geometry: [css.width, css.height, css.right, css.bottom, css.borderTopWidth],
+          };
+        });
+        assert.ok(layout.valid);
+        assert.deepEqual(layout.geometry, ["15px", "15px", "-5px", "-3px", "2px"]);
+        await fs.mkdir("test-results", { recursive: true });
+        await p.locator(".site-header").screenshot({ path: "test-results/compact-header-" + width + "-" + theme + ".png" });
+        await offline.focus();
+        await p.keyboard.press("Enter");
         await expect(p.locator("#app-status-dialog")).toBeVisible();
         await fs.mkdir("test-results", { recursive: true });
         await p.screenshot({
@@ -125,12 +144,16 @@ const { chromium, expect } = require("playwright/test"),
       { timeout: 30000 },
     );
     await p.locator("#download-update").click();
+    await expect(p.locator("#app-status-open [data-badge='busy']")).toBeVisible();
+    await p.screenshot({ path: "test-results/compact-real-download.png" });
     await expect(p.locator("#offline-status")).toContainText(
       "Downloaded and ready to use offline",
       { timeout: 180000 },
     );
     await expect(p.locator("#app-status-open [data-badge='saved']")).toBeVisible();
     await expect(p.locator("#app-status-open")).toHaveAccessibleDescription(/Downloaded and ready to use offline/);
+    await p.keyboard.press("Escape");
+    await p.locator(".site-header").screenshot({ path: "test-results/compact-real-ready.png" });
     await context.close();
     context = null;
     server.closeAllConnections();
@@ -213,6 +236,7 @@ const { chromium, expect } = require("playwright/test"),
     await p.locator("#run").click();
     await expect(p.locator("#run-error")).toBeVisible({ timeout: 150000 });
     await expect(p.locator("#runtime-recovery-dialog")).toHaveCount(0);
+    await expect(p.locator("#app-status-open [data-badge='saved']")).toBeVisible();
     await reload(p);
     await expect(p.locator("#error-summary")).toContainText(
       "offline error evidence",
@@ -311,12 +335,14 @@ const { chromium, expect } = require("playwright/test"),
       "Repair offline copy",
       { timeout: 30000 },
     );
+    await expect(p.locator("#app-status-open [data-badge='unavailable']")).toBeVisible({ timeout: 30000 });
+    await p.screenshot({ path: "test-results/compact-real-needs-repair.png" });
     assert.deepEqual(outside, []);
     assert.deepEqual(errors, []);
     console.log(
       "PASS",
       slug,
-      "real cold/offline Python, original+edit, restored code/notes/plots/progress, busy veto and Stop, unvisited lessons, CSV/result/report exports, evicted-asset recovery, 4 widths × 2 themes and keyboard dialogs.",
+      "real cold/offline Python, original+edit, restored code/notes/plots/progress, busy veto and Stop, unvisited lessons, CSV/result/report exports, evicted-asset recovery, 5 widths × 2 themes and keyboard dialogs.",
     );
   } finally {
     await context?.close();

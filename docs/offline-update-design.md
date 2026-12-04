@@ -47,3 +47,24 @@ Verify the artifact downloaded by the publish job, not only the build directory 
 `.nojekyll` is a deployment marker, not course content. Keep it outside the offline manifest. The first Python deployment listed the empty marker while Actions omitted hidden files, which prevented completion of a public offline save despite local tests passing. A narrow migration removes only that exact empty marker from retained manifests; every actual lesson/runtime byte still requires its original hash. Public verification must audit the deployed files and perform a fresh-browser save and cold offline run.
 
 Pages artifact listings can lag a successful upload. Use an attempt-specific artifact name and wait for two consistent API listings before asking Pages to deploy. A bounded timeout fails publication without changing the live site. For publication-only recovery, `publish-verified.yml` accepts a completed main-branch course run only when its `check` job passed. It downloads that run’s verified artifact, checks its source commit and every promised file, preserves older assets and deploys without rebuilding or rerunning lessons. Both publication paths share a concurrency group.
+
+## Permanent compact header indicator
+
+The existing **Offline** action remains a single-line label and a 24px
+icon, with at least a 48px target. Match the Pico reference: a lower-right
+15px circular badge, 2px surface border, 11px glyph, offset −5px/−3px.
+Use a green tick (#176b5b) only for verified current offline readiness;
+blue activity (#175cd3) for real preparation, verification or transfer;
+grey dash (#52616b) for a copy not yet saved; red exclamation (#b42318)
+for unavailable offline access, terminal download failure or a copy needing
+repair; amber pause (#946200) for a genuinely interrupted, resumable transfer.
+An explicitly cancelled first download is not a runtime failure. The separate
+existing upper-right update dot reports update availability without
+overwriting the current-copy status. An online freshness-check failure,
+ordinary Python error, successful run or execution stop does not change
+offline readiness. Actual program state and recovery stay in the experiment.
+Keep the same button action and accessible name, with a polite status
+announcement and the detailed native dialog. Shapes supplement colour;
+activity stays static under reduced motion. Do not introduce a header
+runner where no runner control exists. Verify real save, interruption,
+failure, recovery, keyboard and narrow-theme layouts in browser tests.

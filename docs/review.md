@@ -388,3 +388,17 @@ Reviewed the thirty lesson definitions, all example scripts and the shared rende
 ### Follow-up: notation regression
 
 The first audit commit passed native example execution, static generation and link checks, but the browser run stopped at an obsolete expectation of three KaTeX fragments in lesson 1. The revised prose deliberately uses plain A and B labels and one explicit percentage-reduction equation. The browser test now verifies the exact inline TeX, the separately rendered reference equation and absence of KaTeX errors. The original numerical, execution, accessibility and offline checks remain intact. Full CI and deployment are pending on the follow-up commit.
+
+## Compact offline status indicator
+
+Applied local UX and learning-design guidance. The next action remains the
+existing Offline dialog; its real worker verification and transfer state
+drive the badge. Existing reading, runnable examples, local results and
+recovery are unchanged. The badge and status announcement do not add an
+action, a visible text row, or a keyboard stop. Online release notices
+remain distinct from verified current-copy readiness. Automated browser
+regression covers cancellation, real worker registration failure and evicted-file repair, retry, paused
+update, ready status, geometry at 320/360/390/820/1440px in both themes,
+reduced motion and keyboard operation. See offline-update-design.md for the
+permanent guideline. These functional checks do not establish learning
+effectiveness.
